@@ -1,0 +1,130 @@
+@page "/students"
+@inject IStudentService StudentService
+
+<h3 class="mt-3 text-primary">Student Management</h3>
+
+@if (IsLoading)
+{
+    <div class="alert alert-info">Loading students...</div>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(Message))
+    {
+        <div class="alert @(IsSuccess ? "alert-success" : "alert-danger")">
+            @Message
+        </div>
+    }
+
+    <div class="card p-3 shadow-sm mb-4">
+        <h5>Add New Student</h5>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <input class="form-control" placeholder="Name" @bind="NewStudent.Name" />
+            </div>
+            <div class="col-md-3">
+                <input class="form-control" placeholder="Email" @bind="NewStudent.Email" />
+            </div>
+            <div class="col-md-2">
+                <input class="form-control" type="number" placeholder="Age" @bind="NewStudent.Age" />
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-success w-100" @onclick="AddStudent" disabled="@(Submitting)">
+                    @(Submitting ? "Saving..." : "Add Student")
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-bordered table-striped shadow-sm">
+        <thead class="table-dark">
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Age</th>
+                <th>Enrollment</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Students)
+            {
+                <tr>
+                    <td>@s.Name</td>
+                    <td>@s.Email</td>
+                    <td>@s.Age</td>
+                    <td>@s.EnrollmentDate.ToShortDateString()</td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" @onclick="() => DeleteStudent(s.Id)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Student> Students = new();
+    private Student NewStudent = new();
+    private bool IsLoading = true;
+    private bool Submitting = false;
+    private string Message = "";
+    private bool IsSuccess;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStudents();
+    }
+
+    private async Task LoadStudents()
+    {
+        try
+        {
+            IsLoading = true;
+            Students = await StudentService.GetStudentsAsync();
+        }
+        catch
+        {
+            Message = "Failed to load students";
+            IsSuccess = false;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task AddStudent()
+    {
+        try
+        {
+            Submitting = true;
+            var result = await StudentService.AddStudentAsync(NewStudent);
+
+            Message = result.Message;
+            IsSuccess = result.Success;
+
+            if (result.Success)
+            {
+                NewStudent = new();
+                await LoadStudents();
+            }
+        }
+        finally
+        {
+            Submitting = false;
+        }
+    }
+
+    private async Task DeleteStudent(Guid id)
+    {
+        var result = await StudentService.DeleteStudentAsync(id);
+        Message = result.Message;
+        IsSuccess = result.Success;
+
+        if (result.Success)
+            await LoadStudents();
+    }
+}
